@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wellness Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        .fade-in {
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .mood-star {
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .mood-star:hover {
+            transform: scale(1.2);
+        }
+        .hamburger-line {
+            display: block;
+            height: 2px;
+            width: 24px;
+            background-color: currentColor;
+            transition: transform 0.3s ease;
+        }
+        .hamburger-active .hamburger-line:nth-child(1) {
+            transform: translateY(7px) rotate(45deg);
+        }
+        .hamburger-active .hamburger-line:nth-child(2) {
+            opacity: 0;
+        }
+        .hamburger-active .hamburger-line:nth-child(3) {
+            transform: translateY(-7px) rotate(-45deg);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="text/babel">
+        // Mock data and authentication state
+        const mockUsers = [
+            { id: 1, name: 'John Doe', email: 'john@example.com', password: 'password123' },
+            { id: 2, name: 'Jane Smith', email: 'jane@example.com', password: 'wellness2023' }
+        ];
+
+        // Initialize with mock entries or from localStorage
+        const initialEntries = () => {
+            const savedEntries = localStorage.getItem('wellnessEntries');
+            if (savedEntries) {
+                return JSON.parse(savedEntries);
+            }
+            
+            return [
+                { id: 1, date: '2023-10-15', steps: 8432, sleep: 7.5, mood: 4, weight: 68.5, notes: 'Good day, felt energetic' },
+                { id: 2, date: '2023-10-14', steps: 5678, sleep: 6.2, mood: 3, weight: 68.7, notes: 'Tired from work' },
+                { id: 3, date: '2023-10-13', steps: 12034, sleep: 8.1, mood: 5, weight: 68.4, notes: 'Weekend hike was amazing!' },
+                { id: 4, date: '2023-10-12', steps: 7890, sleep: 7.2, mood: 4, weight: 68.6, notes: 'Regular day' },
+                { id: 5, date: '2023-10-11', steps: 6543, sleep: 6.8, mood: 3, weight: 68.8, notes: 'Long meeting, less movement' }
+            ];
+        };
+
+        // Main App Component
+        const App = () => {
+            const [user, setUser] = React.useState(null);
+            const [entries, setEntries] = React.useState([]);
+            const [isLoading, setIsLoading] = React.useState(true);
+            const [darkMode, setDarkMode] = React.useState(false);
+            const [authError, setAuthError] = React.useState('');
+
+            React.useEffect(() => {
+                // Check for saved entries in localStorage
+                const savedEntries = localStorage.getItem('wellnessEntries');
+                const savedDarkMode = localStorage.getItem('darkMode') === 'true';
+                const savedUser = localStorage.getItem('wellnessUser');
+                
+                if (savedEntries) {
+                    setEntries(JSON.parse(savedEntries));
+                } else {
+                    setEntries(initialEntries());
+                }
+                
+                if (savedUser) {
+                    setUser(JSON.parse(savedUser));
+                }
+                
+                setDarkMode(savedDarkMode);
+                setIsLoading(false);
+            }, []);
+
+            React.useEffect(() => {
+                // Save entries to localStorage whenever they change
+                localStorage.setItem('wellnessEntries', JSON.stringify(entries));
+            }, [entries]);
+
+            React.useEffect(() => {
+                // Save user to localStorage when it changes
+                if (user) {
+                    localStorage.setItem('wellnessUser', JSON.stringify(user));
+                } else {
+                    localStorage.removeItem('wellnessUser');
+                }
+            }, [user]);
+
+            React.useEffect(() => {
+                // Update dark mode class on body
+                if (darkMode) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+                localStorage.setItem('darkMode', darkMode);
+            }, [darkMode]);
+
+            const handleLogin = (email, password) => {
+                setIsLoading(true);
+                setAuthError('');
+                
+                // Simulate API call delay
+                setTimeout(() => {
+                    const user = mockUsers.find(u => u.email === email && u.password === password);
+                    if (user) {
+                        // Remove password from user object before storing
+                        const { password, ...userWithoutPassword } = user;
+                        setUser(userWithoutPassword);
+                        setAuthError('');
+                    } else {
+                        setAuthError('Invalid email or password');
+                    }
+                    setIsLoading(false);
+                }, 1000);
+            };
+
+            const handleSocialLogin = (provider) => {
+                setIsLoading(true);
+                setAuthError('');
+                
+                // Simulate social login API call
+                setTimeout(() => {
+                    // For demo purposes, use the first mock user for social login
+                    const user = mockUsers[0];
+                    if (user) {
+                        // Remove password from user object before storing
+                        const { password, ...userWithoutPassword } = user;
+                        setUser(userWithoutPassword);
+                        setAuthError('');
+                    } else {
+                        setAuthError(`Failed to login with ${provider}`);
+                    }
+                    setIsLoading(false);
+                }, 1000);
+            };
+
+            const handleSignup = (name, email, password) => {
+                setIsLoading(true);
+                setAuthError('');
+                
+                // Simulate API call delay
+                setTimeout(() => {
+                    // Check if user already exists
+                    if (mockUsers.find(u => u.email === email)) {
+                        setAuthError('User with this email already exists');
+                        setIsLoading(false);
+                        return;
+                    }
+                    
+                    // Create new user
+                    const newUser = {
+                        id: Math.max(...mockUsers.map(u => u.id)) + 1,
+                        name,
+                        email,
+                        password
+                    };
+                    
+                    // Remove password from user object before storing
+                    const { password: _, ...userWithoutPassword } = newUser;
+                    setUser(userWithoutPassword);
+                    setAuthError('');
+                    setIsLoading(false);
+                }, 1000);
+            };
+
+            const handleLogout = () => {
+                setIsLoading(true);
+                setTimeout(() => {
+                    setUser(null);
+                    setIsLoading(false);
+                }, 500);
+            };
+
+            const addEntry = (newEntry) => {
+                const entryWithId = {
+                    ...newEntry,
+                    id: Math.max(...entries.map(e => e.id), 0) + 1
+                };
+                setEntries([entryWithId, ...entries]);
+            };
+
+            const updateEntry = (id, updatedEntry) => {
+                setEntries(entries.map(entry => 
+                    entry.id === id ? { ...updatedEntry, id } : entry
+                ));
+            };
+
+            const deleteEntry = (id) => {
+                setEntries(entries.filter(entry => entry.id !== id));
+            };
+
+            if (isLoading) {
+                return (
+                    <div className={`min-h-screen flex items-center justify-center ${darkMode ? 'bg-gray-900' : 'bg-gray-50'}`}>
+                        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className={darkMode ? 'dark' : ''}>
+                    {user ? (
+                        <MainApp 
+                            user={user} 
+                            entries={entries} 
+                            onLogout={handleLogout}
+                            onAddEntry={addEntry}
+                            onUpdateEntry={updateEntry}
+                            onDeleteEntry={deleteEntry}
+                            darkMode={darkMode}
+                            setDarkMode={setDarkMode}
+                        />
+                    ) : (
+                        <AuthPage 
+                            onLogin={handleLogin} 
+                            onSignup={handleSignup} 
+                            onSocialLogin={handleSocialLogin}
+                            darkMode={darkMode}
+                            authError={authError}
+                            isLoading={isLoading}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        // Authentication Page Component
+        const AuthPage = ({ onLogin, onSignup, onSocialLogin, darkMode, authError, isLoading }) => {
+            const [isLogin, setIsLogin] = React.useState(true);
+            const [formData, setFormData] = React.useState({
+                name: '',
+                email: '',
+                password: '',
+                confirmPassword: ''
+            });
+            const [errors, setErrors] = React.useState({});
+
+            const validateForm = () => {
+                const newErrors = {};
+                
+                if (!formData.email) {
+                    newErrors.email = 'Email is required';
+                } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+                    newErrors.email = 'Email is invalid';
+                }
+                
+                if (!formData.password) {
+                    newErrors.password = 'Password is required';
+                } else if (formData.password.length < 6) {
+                    newErrors.password = 'Password must be at least 6 characters';
+                }
+                
+                if (!isLogin) {
+                    if (!formData.name) {
+                        newErrors.name = 'Name is required';
+                    }
+                    
+                    if (!formData.confirmPassword) {
+                        newErrors.confirmPassword = 'Please confirm your password';
+                    } else if (formData.password !== formData.confirmPassword) {
+                        newErrors.confirmPassword = 'Passwords do not match';
+                    }
+                }
+                
+                setErrors(newErrors);
+                return Object.keys(newErrors).length === 0;
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (validateForm()) {
+                    if (isLogin) {
+                        onLogin(formData.email, formData.password);
+                    } else {
+                        onSignup(formData.name, formData.email, formData.password);
+                    }
+                }
+            };
+
+            const handleChange = (e) => {
+                setFormData({
+                    ...formData,
+                    [e.target.name]: e.target.value
+                });
+                
+                // Clear error when user starts typing
+                if (errors[e.target.name]) {
+                    setErrors({
+                        ...errors,
+                        [e.target.name]: ''
+                    });
+                }
+            };
+
+            return (
+                <div className={`min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 ${darkMode ? 'bg-gray-900' : 'bg-gray-50'}`}>
+                    <div className="sm:mx-auto sm:w-full sm:max-w-md">
+                        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+                            {isLogin ? 'Sign in to your account' : 'Create a new account'}
+                        </h2>
+                    </div>
+
+                    <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+                        <div className="bg-white dark:bg-gray-800 py-8 px-4 shadow sm:rounded-lg sm:px-10">
+                            {authError && (
+                                <div className="mb-4 bg-red-100 dark:bg-red-900 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-100 px-4 py-3 rounded">
+                                    {authError}
+                                </div>
+                            )}
+                            
+                            <form className="space-y-6" onSubmit={handleSubmit}>
+                                {!isLogin && (
+                                    <div>
+                                        <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Full Name
+                                        </label>
+                                        <div className="mt-1">
+                                            <input
+                                                id="name"
+                                                name="name"
+                                                type="text"
+                                                value={formData.name}
+                                                onChange={handleChange}
+                                                className={`appearance-none block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white ${errors.name ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
+                                            />
+                                            {errors.name && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.name}</p>}
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                <div>
+                                    <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Email address
+                                    </label>
+                                    <div className="mt-1">
+                                        <input
+                                            id="email"
+                                            name="email"
+                                            type="email"
+                                            autoComplete="email"
+                                            value={formData.email}
+                                            onChange={handleChange}
+                                            className={`appearance-none block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white ${errors.email ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
+                                        />
+                                        {errors.email && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.email}</p>}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Password
+                                    </label>
+                                    <div className="mt-1">
+                                        <input
+                                            id="password"
+                                            name="password"
+                                            type="password"
+                                            autoComplete="current-password"
+                                            value={formData.password}
+                                            onChange={handleChange}
+                                            className={`appearance-none block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white ${errors.password ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
+                                        />
+                                        {errors.password && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.password}</p>}
+                                    </div>
+                                </div>
+
+                                {!isLogin && (
+                                    <div>
+                                        <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Confirm Password
+                                        </label>
+                                        <div className="mt-1">
+                                            <input
+                                                id="confirmPassword"
+                                                name="confirmPassword"
+                                                type="password"
+                                                value={formData.confirmPassword}
+                                                onChange={handleChange}
+                                                className={`appearance-none block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white ${errors.confirmPassword ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
+                                            />
+                                            {errors.confirmPassword && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.confirmPassword}</p>}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div>
+                                    <button
+                                        type="submit"
+                                        disabled={isLoading}
+                                        className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                                    >
+                                        {isLoading ? 'Processing...' : (isLogin ? 'Sign in' : 'Sign up')}
+                                    </button>
+                                </div>
+                            </form>
+
+                            <div className="mt-6">
+                                <div className="relative">
+                                    <div className="absolute inset-0 flex items-center">
+                                        <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
+                                    </div>
+                                    <div className="relative flex justify-center text-sm">
+                                        <span className="px-2 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                                            Or continue with
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="mt-6 grid grid-cols-2 gap-3">
+                                    <div>
+                                        <button
+                                            onClick={() => onSocialLogin('Google')}
+                                            className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800"
+                                        >
+                                            <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" width="24" height="24">
+                                                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                                                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                                                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                                                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                                            </svg>
+                                            Google
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <button
+                                            onClick={() => onSocialLogin('Facebook')}
+                                            className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800"
+                                        >
+                                            <svg className="w-5 h-5 mr-2" fill="#1877F2" viewBox="0 0 24 24">
+                                                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                                            </svg>
+                                            Facebook
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="mt-6 text-center">
+                                <button
+                                    onClick={() => {
+                                        setIsLogin(!isLogin);
+                                        setErrors({});
+                                        setAuthError('');
+                                    }}
+                                    className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                                >
+                                    {isLogin ? 'Need an account? Sign up' : 'Already have an account? Sign in'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Main Application after Authentication
+        const MainApp = ({ user, entries, onLogout, onAddEntry, onUpdateEntry, onDeleteEntry, darkMode, setDarkMode }) => {
+            const [activeView, setActiveView] = React.useState('dashboard');
+            const [selectedEntry, setSelectedEntry] = React.useState(null);
+            const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+
+            return (
+                <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+                    {/* Navigation */}
+                    <nav className="bg-white dark:bg-gray-800 shadow">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex justify-between h-16">
+                                <div className="flex">
+                                    <div className="flex-shrink-0 flex items-center">
+                                        <h1 className="text-xl font-bold text-blue-600 dark:text-blue-400">Wellness Tracker</h1>
+                                    </div>
+                                    <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
+                                        <button
+                                            onClick={() => {
+                                                setActiveView('dashboard');
+                                                setMobileMenuOpen(false);
+                                            }}
+                                            className={`inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium ${activeView === 'dashboard' ? 'border-blue-500 text-gray-900 dark:text-white' : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-300'}`}
+                                        >
+                                            Dashboard
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                setActiveView('entries');
+                                                setMobileMenuOpen(false);
+                                            }}
+                                            className={`inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium ${activeView === 'entries' ? 'border-blue-500 text-gray-900 dark:text-white' : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-300'}`}
+                                        >
+                                            Entries
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                setActiveView('add');
+                                                setMobileMenuOpen(false);
+                                            }}
+                                            className={`inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium ${activeView === 'add' ? 'border-blue-500 text-gray-900 dark:text-white' : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-300'}`}
+                                        >
+                                            Add Entry
+                                        </button>
+                                </div>
+                                </div>
+                                <div className="hidden sm:ml-6 sm:flex sm:items-center sm:space-x-4">
+                                    <button
+                                        onClick={() => setDarkMode(!darkMode)}
+                                        className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800"
+                                    >
+                                        {darkMode ? '☀️' : '🌙'}
+                                    </button>
+                                    <span className="text-gray-700 dark:text-gray-300">Hello, {user.name}</span>
+                                    <button
+                                        onClick={onLogout}
+                                        className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 px-4 py-2 rounded-md text-sm font-medium"
+                                    >
+                                        Logout
+                                    </button>
+                                </div>
+                                <div className="flex items-center sm:hidden">
+                                    <button
+                                        onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                                        className={`inline-flex items-center justify-center p-2 rounded-md text-gray-50 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 ${mobileMenuOpen ? 'hamburger-active' : ''}`}
+                                    >
+                                        <span className="sr-only">Open main menu</span>
+                                        <span className="hamburger-line"></span>
+                                        <span className="hamburger-line mt-1"></span>
+                                        <span className="hamburger-line mt-1"></span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Mobile menu */}
+                        <div className={`sm:hidden transition-all duration-300 ease-in-out ${mobileMenuOpen ? 'max-h-64 opacity-100' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+                            <div className="pt-2 pb-3 space-y-1">
+                                <button
+                                    onClick={() => {
+                                        setActiveView('dashboard');
+                                        setMobileMenuOpen(false);
+                                    }}
+                                    className={`w-full text-left block pl-3 pr-4 py-2 border-l-4 text-base font-medium ${activeView === 'dashboard' ? 'bg-blue-50 dark:bg-blue-900 border-blue-500 text-blue-700 dark:text-blue-100' : 'border-transparent text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200'}`}
+                                >
+                                    Dashboard
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setActiveView('entries');
+                                        setMobileMenuOpen(false);
+                                    }}
+                                    className={`w-full text-left block pl-3 pr-4 py-2 border-l-4 text-base font-medium ${activeView === 'entries' ? 'bg-blue-50 dark:bg-blue-900 border-blue-500 text-blue-700 dark:text-blue-100' : 'border-transparent text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200'}`}
+                                >
+                                    Entries
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setActiveView('add');
+                                        setMobileMenuOpen(false);
+                                    }}
+                                    className={`w-full text-left block pl-3 pr-4 py-2 border-l-4 text-base font-medium ${activeView === 'add' ? 'bg-blue-50 dark:bg-blue-900 border-blue-500 text-blue-700 dark:text-blue-100' : 'border-transparent text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200'}`}
+                                >
+                                    Add Entry
+                                </button>
+                                <div className="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
+                                    <div className="flex items-center px-4">
+                                        <div className="flex-shrink-0">
+                                            <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold">
+                                                {user.name.charAt(0)}
+                                            </div>
+                                        </div>
+                                        <div className="ml-3">
+                                            <div className="text-base font-medium text-gray-800 dark:text-white">{user.name}</div>
+                                            <div className="text-sm font-medium text-gray-500 dark:text-gray-400">{user.email}</div>
+                                        </div>
+                                    </div>
+                                    <div className="mt-3 px-2 space-y-1">
+                                        <button
+                                            onClick={() => setDarkMode(!darkMode)}
+                                            className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                        >
+                                            {darkMode ? 'Light Mode' : 'Dark Mode'}
+                                        </button>
+                                        <button
+                                            onClick={onLogout}
+                                            className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                        >
+                                            Logout
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </nav>
+
+                    <div className="py-6 px-4 sm:px-6 lg:px-8">
+                        {activeView === 'dashboard' && (
+                            <DashboardView entries={entries} darkMode={darkMode} />
+                        )}
+                        {activeView === 'entries' && (
+                            <EntriesView 
+                                entries={entries} 
+                                onEditEntry={(entry) => {
+                                    setSelectedEntry(entry);
+                                    setActiveView('edit');
+                                }}
+                                onDeleteEntry={onDeleteEntry}
+                                darkMode={darkMode}
+                            />
+                        )}
+                        {activeView === 'add' && (
+                            <EntryForm 
+                                onSubmit={onAddEntry} 
+                                onCancel={() => setActiveView('dashboard')}
+                                darkMode={darkMode}
+                            />
+                        )}
+                        {activeView === 'edit' && (
+                            <EntryForm 
+                                entry={selectedEntry}
+                                onSubmit={(updatedEntry) => {
+                                    onUpdateEntry(selectedEntry.id, updatedEntry);
+                                    setActiveView('entries');
+                                }}
+                                onCancel={() => setActiveView('entries')}
+                                darkMode={darkMode}
+                            />
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // Dashboard View Component
+        const DashboardView = ({ entries, darkMode }) => {
+            const latestEntry = entries.length > 0 ? entries[0] : null;
+            const chartRef = React.useRef(null);
+            const chartInstance = React.useRef(null);
+            
+            // Prepare data for the chart
+            const chartData = {
+                labels: entries.slice(0, 7).map(entry => new Date(entry.date).toLocaleDateString()).reverse(),
+                datasets: [
+                    {
+                        label: 'Steps',
+                        data: entries.slice(0, 7).map(entry => entry.steps).reverse(),
+                        borderColor: 'rgb(59, 130, 246)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.3,
+                        fill: true
+                    },
+                    {
+                        label: 'Sleep (hours * 1000)',
+                        data: entries.slice(0, 7).map(entry => entry.sleep * 1000).reverse(),
+                        borderColor: 'rgb(139, 92, 246)',
+                        backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                        tension: 0.3,
+                        fill: true
+                    }
+                ]
+            };
+
+            React.useEffect(() => {
+                if (chartInstance.current) {
+                    chartInstance.current.destroy();
+                }
+                
+                if (chartRef.current) {
+                    const ctx = chartRef.current.getContext('2d');
+                    chartInstance.current = new Chart(ctx, {
+                        type: 'line',
+                        data: chartData,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                    labels: {
+                                        color: darkMode ? '#e5e7eb' : '#374151'
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'Last 7 Days Wellness Data',
+                                    color: darkMode ? '#e5e7eb' : '#374151'
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: darkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'
+                                    },
+                                    ticks: {
+                                        color: darkMode ? '#e5e7eb' : '#374151'
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        color: darkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'
+                                    },
+                                    ticks: {
+                                        color: darkMode ? '#e5e7eb' : '#374151'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+                
+                return () => {
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+                };
+            }, [entries, darkMode]);
+
+            return (
+                <div className="fade-in">
+                    <header>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Dashboard</h1>
+                        <p className="mt-2 text-sm text-gray-700 dark:text-gray-400">
+                            Here's an overview of your wellness data.
+                        </p>
+                    </header>
+
+                    {latestEntry ? (
+                        <>
+                            {/* Summary Cards */}
+                            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <div className="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg card-hover">
+                                    <div className="px-4 py-5 sm:p-6">
+                                        <div className="flex items-center">
+                                            <div className="flex-shrink-0 bg-blue-500 rounded-md p-3">
+                                                <span className="text-white">👣</span>
+                                            </div>
+                                            <div className="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Latest Steps</dt>
+                                                    <dd className="flex items-baseline">
+                                                        <div className="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">{latestEntry.steps.toLocaleString()}</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg card-hover">
+                                    <div className="px-4 py-5 sm:p-6">
+                                        <div className="flex items-center">
+                                            <div className="flex-shrink-0 bg-green-500 rounded-md p-3">
+                                                <span className="text-white">😴</span>
+                                            </div>
+                                            <div className="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Latest Sleep</dt>
+                                                    <dd className="flex items-baseline">
+                                                        <div className="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">{latestEntry.sleep} hours</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg card-hover">
+                                    <div className="px-4 py-5 sm:p-6">
+                                        <div className="flex items-center">
+                                            <div className="flex-shrink-0 bg-yellow-500 rounded-md p-3">
+                                                <span className="text-white">😊</span>
+                                            </div>
+                                            <div className="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Latest Mood</dt>
+                                                    <dd className="flex items-baseline">
+                                                        <div className="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">{latestEntry.mood}/5</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg card-hover">
+                                    <div className="px-4 py-5 sm:p-6">
+                                        <div className="flex items-center">
+                                            <div className="flex-shrink-0 bg-red-500 rounded-md p-3">
+                                                <span className="text-white">⚖️</span>
+                                            </div>
+                                            <div className="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Latest Weight</dt>
+                                                    <dd className="flex items-baseline">
+                                                        <div className="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">{latestEntry.weight} kg</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Chart */}
+                            <div className="mt-6 bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+                                <div className="px-4 py-5 sm:p-6">
+                                    <div className="h-80 sm:h-96">
+                                        <canvas ref={chartRef} id="wellnessChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="mt-6 bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+                            <div className="px-4 py-5 sm:p-6 text-center">
+                                <p className="text-gray-500 dark:text-gray-400">No entries yet. Add your first entry to see your dashboard.</p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // Entries View Component
+        const EntriesView = ({ entries, onEditEntry, onDeleteEntry, darkMode }) => {
+            const [exporting, setExporting] = React.useState(false);
+
+            const exportToCSV = () => {
+                setExporting(true);
+                
+                // Create CSV content
+                const headers = ['Date', 'Steps', 'Sleep (hours)', 'Mood', 'Weight (kg)', 'Notes'];
+                const csvContent = [
+                    headers.join(','),
+                    ...entries.map(entry => [
+                        entry.date,
+                        entry.steps,
+                        entry.sleep,
+                        entry.mood,
+                        entry.weight,
+                        `"${entry.notes.replace(/"/g, '""')}"`
+                    ].join(','))
+                ].join('\n');
+                
+                // Create download link
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', 'wellness_entries.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                setTimeout(() => setExporting(false), 500);
+            };
+
+            const exportToPDF = () => {
+                setExporting(true);
+                
+                try {
+                    // Use jsPDF with autoTable plugin
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF();
+                    
+                    // Add title
+                    doc.setFontSize(18);
+                    doc.setTextColor(66, 139, 202);
+                    doc.text('Wellness Entries Report', 14, 15);
+                    doc.setFontSize(12);
+                    doc.setTextColor(100, 100, 100);
+                    doc.text(`Generated on ${new Date().toLocaleDateString()}`, 14, 22);
+                    
+                    // Prepare data for the table
+                    const tableData = entries.map(entry => [
+                        entry.date,
+                        entry.steps.toString(),
+                        entry.sleep.toString() + ' hrs',
+                        entry.mood.toString() + '/5',
+                        entry.weight.toString() + ' kg',
+                        entry.notes.substring(0, 30) + (entry.notes.length > 30 ? '...' : '')
+                    ]);
+                    
+                    // Add table
+                    doc.autoTable({
+                        startY: 30,
+                        head: [['Date', 'Steps', 'Sleep', 'Mood', 'Weight', 'Notes']],
+                        body: tableData,
+                        theme: 'grid',
+                        styles: { 
+                            fontSize: 9,
+                            cellPadding: 3,
+                            overflow: 'linebreak'
+                        },
+                        headStyles: { 
+                            fillColor: [66, 139, 202],
+                            textColor: [255, 255, 255],
+                            fontStyle: 'bold'
+                        },
+                        alternateRowStyles: {
+                            fillColor: [240, 240, 240]
+                        }
+                    });
+                    
+                    // Add footer
+                    const pageCount = doc.internal.getNumberOfPages();
+                    for (let i = 1; i <= pageCount; i++) {
+                        doc.setPage(i);
+                        doc.setFontSize(10);
+                        doc.setTextColor(100, 100, 100);
+                        doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width / 2, doc.internal.pageSize.height - 10, { align: 'center' });
+                    }
+                    
+                    // Save the PDF
+                    doc.save('wellness_entries_report.pdf');
+                } catch (error) {
+                    console.error('Error generating PDF:', error);
+                    alert('Error generating PDF. Please try again.');
+                } finally {
+                    setTimeout(() => setExporting(false), 500);
+                }
+            };
+
+            return (
+                <div className="fade-in">
+                    <header className="md:flex md:justify-between md:items-center">
+                        <div>
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Your Entries</h1>
+                            <p className="mt-2 text-sm text-gray-700 dark:text-gray-400">
+                                View and manage all your wellness entries.
+                            </p>
+                        </div>
+                        <div className="mt-4 flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3 md:mt-0">
+                            <button
+                                onClick={exportToCSV}
+                                disabled={exporting || entries.length === 0}
+                                className="inline-flex items-center justify-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800 disabled:opacity-50"
+                            >
+                                {exporting ? 'Exporting...' : 'Export CSV'}
+                            </button>
+                            <button
+                                onClick={exportToPDF}
+                                disabled={exporting || entries.length === 0}
+                                className="inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800 disabled:opacity-50"
+                            >
+                                {exporting ? 'Exporting...' : 'Export PDF'}
+                            </button>
+                        </div>
+                    </header>
+
+                    {entries.length > 0 ? (
+                        <div className="mt-6 flex flex-col">
+                            <div className="-my-2 -mx-4 overflow-x-auto sm:-mx-6 lg:-mx-8">
+                                <div className="inline-block min-w-full py-2 align-middle md:px-6 lg:px-8">
+                                    <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
+                                        <table className="min-w-full divide-y divide-gray-300 dark:divide-gray-600">
+                                            <thead className="bg-gray-50 dark:bg-gray-700">
+                                                <tr>
+                                                    <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 dark:text-white sm:pl-6">Date</th>
+                                                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Steps</th>
+                                                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Sleep</th>
+                                                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Mood</th>
+                                                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Weight</th>
+                                                    <th scope="col" className="relative py-3.5 pl-3 pr-4 sm:pr-6">
+                                                        <span className="sr-only">Actions</span>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-200 dark:divide-gray-600 bg-white dark:bg-gray-800">
+                                                {entries.map((entry) => (
+                                                    <tr key={entry.id}>
+                                                        <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 dark:text-white sm:pl-6">
+                                                            {new Date(entry.date).toLocaleDateString()}
+                                                        </td>
+                                                        <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">{entry.steps.toLocaleString()}</td>
+                                                        <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">{entry.sleep} hours</td>
+                                                        <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
+                                                            <div className="flex items-center">
+                                                                {Array.from({ length: 5 }).map((_, i) => (
+                                                                    <span key={i} className={i < entry.mood ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-500'}>★</span>
+                                                                ))}
+                                                            </div>
+                                                        </td>
+                                                        <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">{entry.weight} kg</td>
+                                                        <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
+                                                            <button
+                                                                onClick={() => onEditEntry(entry)}
+                                                                className="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 mr-4"
+                                                            >
+                                                                Edit
+                                                            </button>
+                                                            <button
+                                                                onClick={() => {
+                                                                    if (window.confirm('Are you sure you want to delete this entry?')) {
+                                                                        onDeleteEntry(entry.id);
+                                                                    }
+                                                                }}
+                                                                className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                                                            >
+                                                                Delete
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="mt-6 bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+                            <div className="px-4 py-5 sm:p-6 text-center">
+                                <p className="text-gray-500 dark:text-gray-400">No entries yet. Add your first entry to start tracking.</p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // Entry Form Component
+        const EntryForm = ({ entry, onSubmit, onCancel, darkMode }) => {
+            const [date, setDate] = React.useState(entry?.date || new Date().toISOString().split('T')[0]);
+            const [steps, setSteps] = React.useState(entry?.steps || '');
+            const [sleep, setSleep] = React.useState(entry?.sleep || '');
+            const [mood, setMood] = React.useState(entry?.mood || 3);
+            const [weight, setWeight] = React.useState(entry?.weight || '');
+            const [notes, setNotes] = React.useState(entry?.notes || '');
+            const [errors, setErrors] = React.useState({});
+
+            const validateForm = () => {
+                const newErrors = {};
+                
+                if (!date) newErrors.date = 'Date is required';
+                if (!steps || steps < 0) newErrors.steps = 'Valid steps count is required';
+                if (!sleep || sleep < 0 || sleep > 24) newErrors.sleep = 'Valid sleep duration is required (0-24 hours)';
+                if (!mood || mood < 1 || mood > 5) newErrors.mood = 'Mood rating is required';
+                if (!weight || weight < 0) newErrors.weight = 'Valid weight is required';
+                
+                setErrors(newErrors);
+                return Object.keys(newErrors).length === 0;
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (validateForm()) {
+                    onSubmit({
+                        date,
+                        steps: parseInt(steps),
+                        sleep: parseFloat(sleep),
+                        mood: parseInt(mood),
+                        weight: parseFloat(weight),
+                        notes
+                    });
+                }
+            };
+
+            return (
+                <div className="fade-in">
+                    <header>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{entry ? 'Edit Entry' : 'Add New Entry'}</h1>
+                        <p className="mt-2 text-sm text-gray-700 dark:text-gray-400">
+                            {entry ? 'Update your wellness entry.' : 'Add a new entry to track your wellness.'}
+                        </p>
+                    </header>
+
+                    <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+                        <div className="bg-white dark:bg-gray-800 shadow px-4 py-5 sm:p-6 sm:rounded-lg">
+                            <div className="grid grid-cols-1 gap-6">
+                                <div>
+                                    <label htmlFor="date" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Date
+                                    </label>
+                                    <div className="mt-1">
+                                        <input
+                                            type="date"
+                                            id="date"
+                                            value={date}
+                                            onChange={(e) => setDate(e.target.value)}
+                                            className={`block w-full shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white ${errors.date ? 'border-red-500' : ''}`}
+                                            required
+                                        />
+                                        {errors.date && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.date}</p>}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="steps" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Steps
+                                    </label>
+                                    <div className="mt-1">
+                                        <input
+                                            type="number"
+                                            id="steps"
+                                            value={steps}
+                                            onChange={(e) => setSteps(e.target.value)}
+                                            className={`block w-full shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white ${errors.steps ? 'border-red-500' : ''}`}
+                                            min="0"
+                                            required
+                                        />
+                                        {errors.steps && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.steps}</p>}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="sleep" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Sleep (hours)
+                                    </label>
+                                    <div className="mt-1">
+                                        <input
+                                            type="number"
+                                            id="sleep"
+                                            value={sleep}
+                                            onChange={(e) => setSleep(e.target.value)}
+                                            className={`block w-full shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white ${errors.sleep ? 'border-red-500' : ''}`}
+                                            step="0.1"
+                                            min="0"
+                                            max="24"
+                                            required
+                                        />
+                                        {errors.sleep && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.sleep}</p>}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="mood" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Mood
+                                    </label>
+                                    <div className="mt-1">
+                                        <div className="flex items-center">
+                                            {[1, 2, 3, 4, 5].map((value) => (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    onClick={() => setMood(value)}
+                                                    className="mood-star focus:outline-none mr-1"
+                                                >
+                                                    <span className={`text-2xl ${value <= mood ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-500'}`}>★</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                        {errors.mood && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.mood}</p>}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="weight" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Weight (kg)
+                                    </label>
+                                    <div className="mt-1">
+                                        <input
+                                            type="number"
+                                            id="weight"
+                                            value={weight}
+                                            onChange={(e) => setWeight(e.target.value)}
+                                            className={`block w-full shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white ${errors.weight ? 'border-red-500' : ''}`}
+                                            step="0.1"
+                                            min="0"
+                                            required
+                                        />
+                                        {errors.weight && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.weight}</p>}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="notes" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Notes
+                                    </label>
+                                    <div className="mt-1">
+                                        <textarea
+                                            id="notes"
+                                            rows={3}
+                                            value={notes}
+                                            onChange={(e) => setNotes(e.target.value)}
+                                            className="block w-full shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white"
+                                            placeholder="Any additional notes about your day..."
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end space-x-3">
+                            <button
+                                type="button"
+                                onClick={onCancel}
+                                className="bg-white dark:bg-gray-700 py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800"
+                            >
+                                {entry ? 'Update' : 'Save'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            );
+        };
+
+        // Render the app
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
